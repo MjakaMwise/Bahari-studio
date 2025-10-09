@@ -6,6 +6,7 @@ import Inspo from './sections/Inspiration';
 import Header from '@/components/header';
 import Section2 from './sections/Section2';
 import Header2 from '@/components/header2';
+import ImgCarousel from '@/components/carousel';
 
 // Define the type for visible sections
 interface VisibleSections {
@@ -110,32 +111,13 @@ export default function F() {
       >
 <Section2/>
       </section>
-
-
       {/* Section 3: Scale/Zoom */}
       <section 
         ref={section3Ref}
         id="section3"
-        className="min-h-screen flex items-center justify-center px-8"
+        className="min-h-screen flex items-center justify-center px-8 bg-white"
       >
-        <div className="text-center max-w-2xl">
-          <div className="text-cyan-400 text-sm font-bold mb-4">PATTERN 3: SCALE</div>
-          <div 
-            className={`transition-all duration-1000 ${
-              visibleSections.section3 
-                ? 'opacity-100 scale-100' 
-                : 'opacity-0 scale-50'
-            }`}
-          >
-            <div className="bg-gradient-to-br from-cyan-500 to-blue-600 w-48 h-48 mx-auto rounded-lg mb-8 flex items-center justify-center">
-              <span className="text-6xl">🎨</span>
-            </div>
-            <h2 className="text-5xl font-bold mb-6">Zoom Effect</h2>
-            <p className="text-xl text-slate-300">
-              This element scales up from 50% to 100% size as it enters view
-            </p>
-          </div>
-        </div>
+        <ImgCarousel/>
       </section>
 
       {/* Section 4: Stagger Animation */}

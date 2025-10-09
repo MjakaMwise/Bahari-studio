@@ -15,6 +15,22 @@ export const products = [
     title: "Bahari Studio Productions B",
     link: "#",
     thumbnail:getImage("25")  },
+      {
+    title: "Bahari Studio Productions k",
+    link: "#",
+    thumbnail:getImage("21")  },
+    {
+    title: "Bahari Studio Productions ",
+    link: "#",
+    thumbnail:getImage("19")  },
+    {
+    title: "Bahari Studio Productions I",
+    link: "#",
+    thumbnail:getImage("20")  },
+    {
+    title: "Bahari Studio Productions J",
+    link: "#",
+    thumbnail:getImage("2")  },
     {
     title: "Bahari Studio Productions C",
     link: "#",
