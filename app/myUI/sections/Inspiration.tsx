@@ -14,37 +14,37 @@ export const products = [
     {
     title: "Bahari Studio Productions B",
     link: "#",
-    thumbnail:getImage("2")  },
+    thumbnail:getImage("25")  },
     {
     title: "Bahari Studio Productions C",
     link: "#",
-    thumbnail:getImage("3")  },
+    thumbnail:getImage("20")  },
     {
     title: "Bahari Studio Productions D",
     link: "#",
-    thumbnail:getImage("4")  },
+    thumbnail:getImage("22")  },
     {
     title: "Bahari Studio Productions E",
     link: "#",
-    thumbnail:getImage("5")  },
+    thumbnail:getImage("19")  },
     {
     title: "Bahari Studio Productions F",
     link: "#",
-    thumbnail:getImage("6")  },
+    thumbnail:getImage("21")  },
     {
     title: "Bahari Studio Productions G",
     link: "#",
-    thumbnail:getImage("6")  },
+    thumbnail:getImage("21")  },
     {
     title: "Bahari Studio Productions H",
     link: "#",
-    thumbnail:getImage("8")  },
+    thumbnail:getImage("19")  },
     {
     title: "Bahari Studio Productions I",
     link: "#",
-    thumbnail:getImage("9")  },
+    thumbnail:getImage("20")  },
     {
     title: "Bahari Studio Productions J",
     link: "#",
-    thumbnail:getImage("10")  }
+    thumbnail:getImage("2")  }
 ];

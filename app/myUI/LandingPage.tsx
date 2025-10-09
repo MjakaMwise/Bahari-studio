@@ -38,7 +38,7 @@ const LandingPage: React.FC = () => {
           <h1
             className={`${playfair.className} text-4xl md:text-4xl font-semibold leading-tight text-gray-900`}
           >
-            what is bahari studio
+            What is bahari studio
             <br />
             about ?
           </h1>
