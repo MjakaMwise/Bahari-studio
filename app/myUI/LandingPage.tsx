@@ -2,7 +2,7 @@
 
 import React from "react";
 import Image from "next/image";
-import { Playfair_Display, Dancing_Script, Inter } from "next/font/google";
+import { Playfair_Display} from "next/font/google";
 import { motion } from "framer-motion";
 import { getImage } from "./sections/utils/image";
 // 🎨 Import Fonts
@@ -11,15 +11,6 @@ const playfair = Playfair_Display({
   weight: ["400", "600", "700"],
 });
 
-const dancing = Dancing_Script({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-});
 
 const LandingPage: React.FC = () => {
   return (

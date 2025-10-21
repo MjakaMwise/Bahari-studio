@@ -1,4 +1,4 @@
-import { Playfair_Display, Dancing_Script, Inter } from "next/font/google";
+import { Playfair_Display,Inter } from "next/font/google";
 import { motion } from "framer-motion";
 
 // 🎨 Import Fonts
@@ -7,10 +7,7 @@ const playfair = Playfair_Display({
   weight: ["400", "600", "700"],
 });
 
-const dancing = Dancing_Script({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
+
 
 const inter = Inter({
   subsets: ["latin"],
@@ -19,9 +16,10 @@ const inter = Inter({
 
 interface HeadProps {
     title: string;
+    title2:string;
     content: string;
 }  
- const Head = ({title,content}:HeadProps) => {
+ const Head = ({title,title2,content}:HeadProps) => {
   return (
     <div className="max-w-7xl relative mx-auto py-20 md:py-40 px-4 w-full  left-0 top-0 z-50">
       <motion.div
@@ -34,7 +32,7 @@ interface HeadProps {
           <h1
             className={`${playfair.className} text-6xl md:text-7xl font-semibold leading-tight text-gray-900`}
           >
-           {title}
+           {title}<br/>{title2}
           </h1>
 
           <p

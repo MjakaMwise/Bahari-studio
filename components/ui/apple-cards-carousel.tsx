@@ -5,7 +5,7 @@ import React, {
   useState,
   createContext,
   useContext,
-  lazy,
+  useCallback,
 } from "react";
 import {
   IconArrowNarrowLeft,
@@ -164,7 +164,12 @@ export const Card = ({
 }) => {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const { onCardClose, currentIndex } = useContext(CarouselContext);
+  const { onCardClose } = useContext(CarouselContext);
+
+  const handleClose = useCallback(() => {
+    setOpen(false);
+    onCardClose(index);
+  }, [index, onCardClose]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -181,7 +186,7 @@ export const Card = ({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  }, [open, handleClose]);
 
   useOutsideClick(containerRef as React.RefObject<HTMLDivElement>, () =>
     handleClose()
@@ -189,11 +194,6 @@ export const Card = ({
 
   const handleOpen = () => {
     setOpen(true);
-  };
-
-  const handleClose = () => {
-    setOpen(false);
-    onCardClose(index);
   };
 
   return (
@@ -261,7 +261,6 @@ export const Card = ({
         <BlurImage
           src={card.src}
           alt={card.title}
-          fill
           className="absolute inset-0 z-10 object-cover"
         />
       </motion.button>
@@ -270,8 +269,6 @@ export const Card = ({
 };
 
 export const BlurImage = ({
-  height,
-  width,
   src,
   className,
   alt,
@@ -280,18 +277,21 @@ export const BlurImage = ({
   const [isLoading, setLoading] = useState(true);
   return (
     <Image
+      {...rest}
       width={600}
+      height={600}
       className={cn(
         "h-full w-full transition duration-300",
-        isLoading ? "blur-sm" : "blur-0", className,)}
-      height={600}
+        isLoading ? "blur-sm" : "blur-0",
+        className
+      )}
       src={src as string}
-      alt={alt ? alt : "There Should Be SOmething here"}
+      alt={alt ? alt : "There Should Be Something here"}
       decoding="async"
       loading="lazy"
       onLoad={() => {
         setLoading(false);
       }}
-    ></Image>
+    />
   );
 };

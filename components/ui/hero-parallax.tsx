@@ -7,25 +7,8 @@ import {
   useSpring,
   MotionValue,
 } from "motion/react";
-
-import { Playfair_Display, Dancing_Script, Inter } from "next/font/google";
-
+import Image from "next/image";
 import Header1 from "../header";
-// 🎨 Import Fonts
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
-});
-
-const dancing = Dancing_Script({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-});
 
 export const HeroParallax = ({
   products,
@@ -141,7 +124,7 @@ export const ProductCard = ({
       className="group/product h-96 w-[30rem] relative shrink-0"
     >
       <a href={product.link} className="block group-hover/product:shadow-2xl ">
-        <img
+        <Image
           src={product.thumbnail}
           height="600"
           width="600"

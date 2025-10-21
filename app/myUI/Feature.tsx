@@ -2,11 +2,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import LandingPage from './LandingPage';
 import Section1 from './sections/Section1';
-import Inspo from './sections/Inspiration';
-import Header from '@/components/header';
-import Section2 from './sections/Section2';
+
 import Header2 from '@/components/header2';
 import ImgCarousel from '@/components/carousel';
+import ParralaxImageEffect from './sections/ParralaxImageEffect';
+import { Playfair_Display} from "next/font/google";
+
+
+// 🎨 Import Fonts
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+});
+import Futures from './sections/futures';
+import TextFlip from './sections/QandA';
+
+import BackgroundL from '@/components/Bglines';
+import HandGestureScroll2 from './Hand2';
 
 // Define the type for visible sections
 interface VisibleSections {
@@ -19,7 +31,7 @@ interface VisibleSections {
 export default function F() {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [visibleSections, setVisibleSections] = useState<VisibleSections>({});
-  
+console.log(visibleSections)
   const section1Ref = useRef<HTMLElement>(null);
   const section2Ref = useRef<HTMLElement>(null);
   const section3Ref = useRef<HTMLElement>(null);
@@ -68,9 +80,10 @@ export default function F() {
 
   return (
     <div className="min-h-screen bg-slate-900 text-white">
+      <HandGestureScroll2/>
       {/* Fixed Progress Bar */}
       <div className="fixed top-0 left-0 w-full h-1 bg-white z-50">
-        <div 
+        <div
           className="h-full bg-black transition-all duration-150"
           style={{ width: `${scrollProgress}%` }}
         />
@@ -78,97 +91,65 @@ export default function F() {
       {/* Spacer for top */}
       <div className="h-screen flex items-center justify-center bg-gradient-to-br from-[#EAE8E5] via-[#DCCDBB] to-[#B79E83]
 ">
-        <Section1/>
+        <Section1 />
       </div>
 
       {/* Section 1: Fade In */}
-      <section 
+      <section
         ref={section1Ref}
         id="section1"
         className="min-h-screen flex items-center justify-center px-8 bg-white"
       >
-      <LandingPage/>
+        <LandingPage />
       </section>
 
 
 
 
       {/* Section 2: Slide From Sides */}
-      <section 
+      <section
         ref={section2Ref}
         id="section2"
         className="min-h-screen flex items-center justify-center px-8 bg-white"
       >
- <Header2/>
+        <Header2 />
       </section>
 
 
-  {/* Section 2: Slide From Sides */}
-      <section 
+      {/* Section 2: Slide From Sides */}
+      <section
         ref={section2Ref}
         id="section2"
         className="min-h-screen flex items-center justify-center px-8 bg-white"
       >
-<Section2/>
+        <ParralaxImageEffect/>
       </section>
       {/* Section 3: Scale/Zoom */}
-      <section 
+      <section
         ref={section3Ref}
         id="section3"
         className="min-h-screen flex items-center justify-center px-8 bg-white"
       >
-        <ImgCarousel/>
+        <ImgCarousel />
       </section>
 
       {/* Section 4: Stagger Animation */}
-      <section 
+      <section
         ref={section4Ref}
         id="section4"
-        className="min-h-screen flex items-center justify-center px-8 bg-slate-800"
+        className="min-h-screen  items-center justify-center px-8 bg-white "
       >
-        <div className="max-w-3xl">
-          <div className="text-center mb-12">
-            <div className="text-cyan-400 text-sm font-bold mb-4">PATTERN 4: STAGGER</div>
-            <h2 className="text-5xl font-bold mb-6">Staggered Animations</h2>
-            <p className="text-xl text-slate-300 mb-8">
-              Multiple elements animate in sequence with delays
-            </p>
-          </div>
-          
-          <div className="space-y-4">
-            {[1, 2, 3, 4].map((num) => (
-              <div 
-                key={num}
-                className={`bg-slate-700 p-6 rounded-lg transition-all duration-700 ${
-                  visibleSections.section4 
-                    ? 'opacity-100 translate-x-0' 
-                    : 'opacity-0 -translate-x-12'
-                }`}
-                style={{ transitionDelay: `${num * 150}ms` }}
-              >
-                <div className="flex items-center gap-4">
-                  <div className="text-3xl font-bold text-cyan-400">{num}</div>
-                  <div>
-                    <h3 className="text-xl font-bold mb-1">Step {num}</h3>
-                    <p className="text-slate-400">Each item appears one after another</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <Futures/>
+   
       </section>
 
       {/* Final Section */}
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-800 to-slate-900">
-        <div className="text-center">
-          <h2 className="text-5xl font-bold mb-4">That's How It Works!</h2>
-          <p className="text-xl text-slate-400 mb-8">Now we can build your Bahari Studio site</p>
-          <div className="text-sm text-slate-500 font-mono">
-            Scroll back up to see the animations again ↑
-          </div>
-        </div>
+      <div className={` ${playfair.className}  min-h-screen flex items-center justify-center bg-white`} >
+        <TextFlip/>
       </div>
+     <div className={`${playfair.className} `}>
+       <BackgroundL/>
+     </div>
     </div>
   );
 }

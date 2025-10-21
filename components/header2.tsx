@@ -1,4 +1,4 @@
-import { Playfair_Display, Dancing_Script, Inter } from "next/font/google";
+import { Playfair_Display, Inter } from "next/font/google";
 import { motion } from "framer-motion";
 
 // 🎨 Import Fonts
@@ -7,10 +7,7 @@ const playfair = Playfair_Display({
   weight: ["400", "600", "700"],
 });
 
-const dancing = Dancing_Script({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
+
 
 const inter = Inter({
   subsets: ["latin"],

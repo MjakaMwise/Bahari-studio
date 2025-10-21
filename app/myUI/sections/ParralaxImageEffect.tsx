@@ -3,7 +3,7 @@ import React from "react";
 import { HeroParallax } from "@/components/ui/hero-parallax";
 import { getImage } from "./utils/image";
 
-export default function Inspo() {
+export default function ParralaxImageEffect() {
   return <HeroParallax products={products} />;
 }
 export const products = [
