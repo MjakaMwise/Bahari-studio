@@ -6,8 +6,8 @@ import QCard from "./QanACard";
 
 export default function TextFlip() {
   return (
-  <div>
-      <motion.h1
+  <div className="w-full max-w-2xl">
+      <motion.h2
       initial={{
         opacity: 0,
       }}
@@ -20,10 +20,10 @@ export default function TextFlip() {
       layout
     >
       <div className="inline-block">
-     <p className="text-center">Question & Answers</p>
+     <p className="text-center">Questions & Answers</p>
         {/* <Blips /> */}
       </div>
-    </motion.h1>
+    </motion.h2>
     <QCard/>
   </div>
   );
