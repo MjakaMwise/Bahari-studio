@@ -3,10 +3,9 @@ import React, {
   useEffect,
   useRef,
   useState,
-  createContext,
-  useContext,
   useCallback,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   IconArrowNarrowLeft,
   IconArrowNarrowRight,
@@ -26,22 +25,15 @@ type Card = {
   src: string;
   title: string;
   category: string;
+  /** The colour behind a drawing that is shown whole instead of filling the card. */
+  paper?: string;
   content: React.ReactNode;
 };
-
-export const CarouselContext = createContext<{
-  onCardClose: (index: number) => void;
-  currentIndex: number;
-}>({
-  onCardClose: () => {},
-  currentIndex: 0,
-});
 
 export const Carousel = ({ items, initialScroll = 0 }: CarouselProps) => {
   const carouselRef = React.useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = React.useState(false);
   const [canScrollRight, setCanScrollRight] = React.useState(true);
-  const [currentIndex, setCurrentIndex] = useState(0);
 
   useEffect(() => {
     if (carouselRef.current) {
@@ -70,27 +62,7 @@ export const Carousel = ({ items, initialScroll = 0 }: CarouselProps) => {
     }
   };
 
-  const handleCardClose = (index: number) => {
-    if (carouselRef.current) {
-      const cardWidth = isMobile() ? 230 : 384; // (md:w-96)
-      const gap = isMobile() ? 4 : 8;
-      const scrollPosition = (cardWidth + gap) * (index + 1);
-      carouselRef.current.scrollTo({
-        left: scrollPosition,
-        behavior: "smooth",
-      });
-      setCurrentIndex(index);
-    }
-  };
-
-  const isMobile = () => {
-    return window && window.innerWidth < 768;
-  };
-
   return (
-    <CarouselContext.Provider
-      value={{ onCardClose: handleCardClose, currentIndex }}
-    >
       <div className="relative w-full">
         <div
           className="flex w-full overflow-x-scroll overscroll-x-auto scroll-smooth py-10 [scrollbar-width:none] md:py-20"
@@ -134,6 +106,7 @@ export const Carousel = ({ items, initialScroll = 0 }: CarouselProps) => {
         </div>
         <div className="mr-10 flex justify-end gap-2">
           <button
+            aria-label="Previous pieces"
             className="relative z-40 flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 disabled:opacity-50"
             onClick={scrollLeft}
             disabled={!canScrollLeft}
@@ -141,6 +114,7 @@ export const Carousel = ({ items, initialScroll = 0 }: CarouselProps) => {
             <IconArrowNarrowLeft className="h-6 w-6 text-gray-500" />
           </button>
           <button
+            aria-label="More pieces"
             className="relative z-40 flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 disabled:opacity-50"
             onClick={scrollRight}
             disabled={!canScrollRight}
@@ -149,55 +123,51 @@ export const Carousel = ({ items, initialScroll = 0 }: CarouselProps) => {
           </button>
         </div>
       </div>
-    </CarouselContext.Provider>
   );
 };
 
 export const Card = ({
   card,
-  index,
   layout = false,
 }: {
   card: Card;
-  index: number;
   layout?: boolean;
 }) => {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const { onCardClose } = useContext(CarouselContext);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const handleClose = useCallback(() => {
     setOpen(false);
-    onCardClose(index);
-  }, [index, onCardClose]);
+    buttonRef.current?.focus({ preventScroll: true });
+  }, []);
 
+  // Only the open card listens to the keyboard and to clicks outside.
   useEffect(() => {
+    if (!open) return;
+
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         handleClose();
       }
     }
 
-    if (open) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "auto";
-    }
-
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [open, handleClose]);
 
-  useOutsideClick(containerRef as React.RefObject<HTMLDivElement>, () =>
-    handleClose()
-  );
+  // While the card is closed there is no container, and the hook does nothing.
+  useOutsideClick(containerRef, handleClose);
 
   const handleOpen = () => {
     setOpen(true);
   };
 
-  return (
-    <>
+  const dialog = (
       <AnimatePresence>
         {open && (
           <div className="fixed inset-0 z-50 h-screen overflow-auto">
@@ -212,11 +182,16 @@ export const Card = ({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               ref={containerRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={card.title}
               layoutId={layout ? `card-${card.title}` : undefined}
-              className="relative z-[60] mx-auto my-10 h-fit max-w-5xl rounded-3xl bg-white p-4 font-sans md:p-10 dark:bg-neutral-900"
+              className="relative z-[60] mx-4 my-10 h-fit max-w-5xl rounded-3xl bg-white p-5 lg:mx-auto font-sans md:p-10 dark:bg-neutral-900"
             >
               <button
-                className="sticky top-4 right-0 ml-auto flex h-8 w-8 items-center justify-center rounded-full bg-black dark:bg-white"
+                autoFocus
+                aria-label="Close"
+                className="sticky top-4 right-0 z-10 ml-auto flex h-10 w-10 items-center justify-center rounded-full bg-black dark:bg-white"
                 onClick={handleClose}
               >
                 <IconX className="h-6 w-6 text-neutral-100 dark:text-neutral-900" />
@@ -238,7 +213,16 @@ export const Card = ({
           </div>
         )}
       </AnimatePresence>
+  );
+
+  return (
+    <>
+      {/* Outside of the page's sections, so that it covers the menu too. It
+          exists only after the first click, when there is a document. */}
+      {typeof document !== "undefined" && createPortal(dialog, document.body)}
       <motion.button
+        ref={buttonRef}
+        style={{ backgroundColor: card.paper }}
         layoutId={layout ? `card-${card.title}` : undefined}
         onClick={handleOpen}
         className="relative z-10 flex h-80 w-56 flex-col items-start justify-start overflow-hidden rounded-3xl bg-gray-100 md:h-[40rem] md:w-96 dark:bg-neutral-900"
@@ -261,7 +245,10 @@ export const Card = ({
         <BlurImage
           src={card.src}
           alt={card.title}
-          className="absolute inset-0 z-10 object-cover"
+          className={cn(
+            "absolute inset-0 z-10",
+            card.paper ? "object-contain object-bottom p-3" : "object-cover"
+          )}
         />
       </motion.button>
     </>
@@ -286,7 +273,7 @@ export const BlurImage = ({
         className
       )}
       src={src as string}
-      alt={alt ? alt : "There Should Be Something here"}
+      alt={alt ? alt : ""}
       decoding="async"
       loading="lazy"
       onLoad={() => {
