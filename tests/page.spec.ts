@@ -97,10 +97,41 @@ test("a card shows the piece and closes with Esc, the button or a click outside"
     await close();
     await expect(dialog).toBeHidden();
   }
-  // Somebody using the keyboard goes on where they were.
+  // The Tab key stays in the open card, and afterwards goes on where it was.
+  await card.click();
+  await expect(dialog).toBeVisible();
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Tab");
+    expect(
+      await page.evaluate(() => Boolean(document.activeElement?.closest("#top")))
+    ).toBe(false);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
   await expect(card).toBeFocused();
   expect(Math.abs((await scrollY(page)) - before)).toBeLessThan(5);
   expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
+});
+
+test("the titles of the cards stand out from the paper", async ({ page }) => {
+  await open(page);
+  const { ink, paper } = await page
+    .getByRole("button", { name: /Bahari Lounge Chair/ })
+    .first()
+    .evaluate((card) => {
+      const canvas = document.createElement("canvas").getContext("2d")!;
+      const light = (color: string) => {
+        canvas.fillStyle = color;
+        canvas.fillRect(0, 0, 1, 1);
+        const [r, g, b] = canvas.getImageData(0, 0, 1, 1).data;
+        return (r + g + b) / 3;
+      };
+      return {
+        ink: light(getComputedStyle(card.querySelector("p")!).color),
+        paper: light(getComputedStyle(card).backgroundColor),
+      };
+    });
+  expect(Math.abs(paper - ink)).toBeGreaterThan(150);
 });
 
 test("ordering is offered only when there is a contact", async ({ page }) => {
@@ -184,9 +215,16 @@ test.describe("hand gestures", () => {
     await open(page);
     await page.waitForTimeout(500);
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await page.getByRole("button", { name: "Hand gestures" }).click();
+    const button = page.getByRole("button", { name: "Hand gestures" });
+    await button.click();
+    await expect(page.getByRole("button", { name: "Turn on camera" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    expect(
+      await page.evaluate(() => Boolean(document.activeElement?.closest("#top")))
+    ).toBe(false);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(button).toBeFocused();
     expect(foreign).toEqual([]);
     await expect(page).not.toHaveTitle("asked");
   });

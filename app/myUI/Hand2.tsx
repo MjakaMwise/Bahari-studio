@@ -1,5 +1,6 @@
 'use client'
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Camera, Hand, X } from 'lucide-react';
 
 // SCROLL SPEED CONFIGURATION (adjust this value)
@@ -68,6 +69,7 @@ const explain = (error: unknown) => {
 
 const HandGestureScroll2: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const [state, setState] = useState<'off' | 'asking' | 'starting' | 'on'>('off');
   const [problem, setProblem] = useState('');
   const stopRef = useRef<(() => void) | null>(null);
@@ -192,8 +194,16 @@ const HandGestureScroll2: React.FC = () => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setState('off');
     };
+    const button = buttonRef.current;
+    const page = document.getElementById('top');
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    // The Tab key must not wander to the page behind the question.
+    page?.setAttribute('inert', '');
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      page?.removeAttribute('inert');
+      button?.focus({ preventScroll: true });
+    };
   }, [state]);
 
   return (
@@ -208,6 +218,7 @@ const HandGestureScroll2: React.FC = () => {
 
       {/* The button that starts and stops it */}
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => (state === 'off' ? setState('asking') : stop())}
         className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-3 text-sm font-semibold text-[#2c3e50] shadow-lg transition hover:bg-[#EAE8E5]"
@@ -221,7 +232,7 @@ const HandGestureScroll2: React.FC = () => {
       </button>
 
       {/* What it does, before the browser asks for the camera */}
-      {state === 'asking' && (
+      {state === 'asking' && createPortal(
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div
             role="dialog"
@@ -281,7 +292,8 @@ const HandGestureScroll2: React.FC = () => {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* What went wrong */}

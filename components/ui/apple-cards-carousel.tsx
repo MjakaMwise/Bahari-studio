@@ -139,7 +139,6 @@ export const Card = ({
 
   const handleClose = useCallback(() => {
     setOpen(false);
-    buttonRef.current?.focus({ preventScroll: true });
   }, []);
 
   // Only the open card listens to the keyboard and to clicks outside.
@@ -152,11 +151,17 @@ export const Card = ({
       }
     }
 
+    const button = buttonRef.current;
+    const page = document.getElementById("top");
     document.body.style.overflow = "hidden";
+    // The Tab key must not wander to the page behind the card.
+    page?.setAttribute("inert", "");
     window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKeyDown);
+      page?.removeAttribute("inert");
+      button?.focus({ preventScroll: true });
     };
   }, [open, handleClose]);
 
@@ -225,19 +230,27 @@ export const Card = ({
         style={{ backgroundColor: card.paper }}
         layoutId={layout ? `card-${card.title}` : undefined}
         onClick={handleOpen}
-        className="relative z-10 flex h-80 w-56 flex-col items-start justify-start overflow-hidden rounded-3xl bg-gray-100 md:h-[40rem] md:w-96 dark:bg-neutral-900"
+        className="relative z-10 flex h-96 w-56 flex-col items-start justify-start overflow-hidden rounded-3xl border border-black/10 bg-gray-100 md:h-[40rem] md:w-96 dark:bg-neutral-900"
       >
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-full bg-gradient-to-b from-black/50 via-transparent to-transparent" />
-        <div className="relative z-40 p-8">
+        {/* A photo needs a shade behind the white title, light paper a dark title. */}
+        {!card.paper && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-full bg-gradient-to-b from-black/50 via-transparent to-transparent" />
+        )}
+        <div
+          className={cn(
+            "relative z-40 p-6 md:p-8",
+            card.paper ? "text-neutral-800" : "text-white"
+          )}
+        >
           <motion.p
             layoutId={layout ? `category-${card.category}` : undefined}
-            className="text-left font-sans text-sm font-medium text-white md:text-base"
+            className="text-left font-sans text-sm font-medium md:text-base"
           >
             {card.category}
           </motion.p>
           <motion.p
             layoutId={layout ? `title-${card.title}` : undefined}
-            className="mt-2 max-w-xs text-left font-sans text-xl font-semibold [text-wrap:balance] text-white md:text-3xl"
+            className="mt-2 max-w-xs text-left font-sans text-xl font-semibold [text-wrap:balance] md:text-3xl"
           >
             {card.title}
           </motion.p>
