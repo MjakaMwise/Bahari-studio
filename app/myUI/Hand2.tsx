@@ -1,6 +1,6 @@
 'use client'
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, X } from 'lucide-react';
+import { Camera, Hand, X } from 'lucide-react';
 
 // SCROLL SPEED CONFIGURATION (adjust this value)
 const SCROLL_SPEED = 8; // pixels per frame (1-20 recommended)
@@ -33,59 +33,44 @@ interface HandsInstance {
   close: () => void;
 }
 
-interface CameraInstance {
-  start: () => Promise<void>;
-  stop: () => void;
-}
-
 declare global {
   interface Window {
-    Hands: new (config: HandsConfig) => HandsInstance;
-    Camera: new (
-      video: HTMLVideoElement,
-      options: {
-        onFrame: () => Promise<void>;
-        width: number;
-        height: number;
-      }
-    ) => CameraInstance;
+    Hands?: new (config: HandsConfig) => HandsInstance;
   }
 }
 
+// The hand detection software. It is loaded only after somebody asks for it.
+const HANDS_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240';
+
+const loadHands = () =>
+  new Promise<void>((resolve, reject) => {
+    if (window.Hands) return resolve();
+    const script = document.createElement('script');
+    script.src = `${HANDS_URL}/hands.js`;
+    script.crossOrigin = 'anonymous';
+    script.onload = () => resolve();
+    script.onerror = () => {
+      script.remove();
+      reject(new Error('The hand detection could not be loaded'));
+    };
+    document.head.appendChild(script);
+  });
+
+const explain = (error: unknown) => {
+  const name = error instanceof DOMException ? error.name : '';
+  if (name === 'NotAllowedError') {
+    return 'Your browser did not allow the camera. You can allow it in the browser’s settings for this page.';
+  }
+  if (name === 'NotFoundError') return 'No camera was found.';
+  if (name === 'NotReadableError') return 'Another program is using the camera.';
+  return 'The hand gestures could not be started. Please check your internet connection and try again.';
+};
+
 const HandGestureScroll2: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [showPrompt, setShowPrompt] = useState(true);
-  const [scriptsLoaded, setScriptsLoaded] = useState(false);
-  const [permissionDenied, setPermissionDenied] = useState(false);
-  const handsRef = useRef<HandsInstance | null>(null);
-  const cameraRef = useRef<CameraInstance | null>(null);
-
-  useEffect(() => {
-    // Load MediaPipe scripts
-    const loadScript = (src: string): Promise<void> => {
-      return new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = src;
-        script.onload = () => resolve();
-        script.onerror = reject;
-        document.head.appendChild(script);
-      });
-    };
-
-    const loadScripts = async () => {
-      try {
-        await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js');
-        await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js');
-        await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js');
-        await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js');
-        setScriptsLoaded(true);
-      } catch (error) {
-        console.error('Failed to load MediaPipe scripts:', error);
-      }
-    };
-
-    loadScripts();
-  }, []);
+  const [state, setState] = useState<'off' | 'asking' | 'starting' | 'on'>('off');
+  const [problem, setProblem] = useState('');
+  const stopRef = useRef<(() => void) | null>(null);
 
   const detectGesture = (landmarks: HandLandmark[]) => {
     if (!landmarks || landmarks.length === 0) return 'None';
@@ -125,79 +110,91 @@ const HandGestureScroll2: React.FC = () => {
     return 'None';
   };
 
-  const startCamera = async () => {
-    if (!scriptsLoaded || !videoRef.current) return;
+  const stop = () => {
+    stopRef.current?.();
+    stopRef.current = null;
+    setState('off');
+  };
+
+  const start = async () => {
+    setState('starting');
+    setProblem('');
+    const video = videoRef.current!;
+    let stream: MediaStream | undefined;
+    let hands: HandsInstance | undefined;
+    let stopped = false;
+
+    const stopAll = () => {
+      stopped = true;
+      stream?.getTracks().forEach((track) => track.stop());
+      video.srcObject = null;
+      hands?.close();
+    };
+    stopRef.current = stopAll;
 
     try {
-      const Hands = window.Hands;
-      const Camera = window.Camera;
-
-      handsRef.current = new Hands({
-        locateFile: (file: string) => {
-          return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
-        }
+      if (!navigator.mediaDevices) throw new DOMException('No camera', 'NotFoundError');
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480, facingMode: 'user' },
       });
+      if (stopped) return stopAll();
+      await loadHands();
+      if (stopped) return stopAll();
 
-      handsRef.current.setOptions({
+      hands = new window.Hands!({ locateFile: (file) => `${HANDS_URL}/${file}` });
+      hands.setOptions({
         maxNumHands: 1,
         modelComplexity: 1,
         minDetectionConfidence: 0.7,
         minTrackingConfidence: 0.7
       });
+      hands.onResults((results) => {
+        const landmarks = results.multiHandLandmarks?.[0];
+        if (!landmarks) return;
+        const gesture = detectGesture(landmarks);
+        // 'instant': the page's own smooth scrolling is too slow for small steps
+        if (gesture === 'Index') window.scrollBy({ top: -SCROLL_SPEED, behavior: 'instant' });
+        if (gesture === 'Fist') window.scrollBy({ top: SCROLL_SPEED, behavior: 'instant' });
+      });
 
-      handsRef.current.onResults((results: HandResults) => {
-        // Detect gesture and scroll
-        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-          const landmarks = results.multiHandLandmarks[0];
-          const detectedGesture = detectGesture(landmarks);
+      video.srcObject = stream;
+      await video.play();
+      // The first picture loads the rest of the software, so problems show up here.
+      await hands.send({ image: video });
+      if (stopped) return stopAll();
 
-          // Perform scroll action
-          if (detectedGesture === 'Index') {
-            window.scrollBy(0, -SCROLL_SPEED);
-          } else if (detectedGesture === 'Fist') {
-            window.scrollBy(0, SCROLL_SPEED);
-          }
+      const detector = hands;
+      const nextFrame = async () => {
+        if (stopped) return;
+        try {
+          await detector.send({ image: video });
+          requestAnimationFrame(nextFrame);
+        } catch (error) {
+          if (stopped) return;
+          stop();
+          setProblem(explain(error));
         }
-      });
-
-      cameraRef.current = new Camera(videoRef.current, {
-        onFrame: async () => {
-          if (videoRef.current && handsRef.current) {
-            await handsRef.current.send({ image: videoRef.current });
-          }
-        },
-        width: 640,
-        height: 480
-      });
-
-      await cameraRef.current.start();
-      setShowPrompt(false);
-      setPermissionDenied(false);
+      };
+      requestAnimationFrame(nextFrame);
+      setState('on');
     } catch (error) {
-      console.error('Error starting camera:', error);
-      setPermissionDenied(true);
+      if (stopped) return;
+      stop();
+      setProblem(explain(error));
     }
   };
 
-  const handleAllow = () => {
-    startCamera();
-  };
-
-  const handleDeny = () => {
-    setShowPrompt(false);
-    setPermissionDenied(true);
-  };
+  // Turn the camera off when the page goes away
+  useEffect(() => () => stopRef.current?.(), []);
 
   useEffect(() => {
-    return () => {
-      if (cameraRef.current) {
-        cameraRef.current.stop();
-      }
-      if (handsRef.current) {
-        handsRef.current.close();
-      }
+    if (state !== 'asking') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setState('off');
     };
-  }, []);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [state]);
 
   return (
     <>
@@ -205,36 +202,56 @@ const HandGestureScroll2: React.FC = () => {
       <video
         ref={videoRef}
         className="hidden"
+        muted
         playsInline
       />
 
-      {/* Camera permission prompt */}
-      {showPrompt && scriptsLoaded && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 relative">
+      {/* The button that starts and stops it */}
+      <button
+        type="button"
+        onClick={() => (state === 'off' ? setState('asking') : stop())}
+        className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-3 text-sm font-semibold text-[#2c3e50] shadow-lg transition hover:bg-[#EAE8E5]"
+      >
+        <Hand className="h-5 w-5" />
+        {state === 'on' && 'Turn camera off'}
+        {state === 'starting' && 'Starting… (cancel)'}
+        {(state === 'off' || state === 'asking') && (
+          <span className="max-sm:sr-only">Hand gestures</span>
+        )}
+      </button>
+
+      {/* What it does, before the browser asks for the camera */}
+      {state === 'asking' && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="gestures-title"
+            className="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-full overflow-auto p-8 relative"
+          >
             <button
-              onClick={handleDeny}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+              onClick={() => setState('off')}
+              aria-label="Close"
+              className="absolute top-4 right-4 text-gray-500 hover:text-gray-700"
             >
               <X className="w-6 h-6" />
             </button>
-            
+
             <div className="flex flex-col items-center text-center">
-              <div className="bg-indigo-100 rounded-full p-4 mb-4">
-                <Camera className="w-12 h-12 text-indigo-600" />
+              <div className="bg-[#EAE8E5] rounded-full p-4 mb-4">
+                <Camera className="w-12 h-12 text-[#a8743a]" />
               </div>
-              
-              <h2 className="text-2xl font-bold text-gray-800 mb-2">
-                Enable Hand Gesture Control
+
+              <h2 id="gestures-title" className="text-2xl font-bold text-gray-800 mb-2">
+                Scroll with your hand
               </h2>
-              
+
               <p className="text-gray-600 mb-6">
-                This website uses your camera to detect hand gestures for scrolling. 
-                Your camera feed is processed locally and never recorded or transmitted.
+                Your camera sees your hand and moves the page. The picture stays
+                on your device: it is not recorded and not sent anywhere.
               </p>
-              
-              <div className="bg-indigo-50 rounded-lg p-4 mb-6 w-full text-left">
-                <p className="text-sm font-semibold text-indigo-900 mb-2">Gestures:</p>
+
+              <div className="bg-[#F5F1EB] rounded-lg p-4 mb-6 w-full text-left">
                 <ul className="space-y-2 text-sm text-gray-700">
                   <li className="flex items-center gap-2">
                     <span className="text-lg">☝️</span>
@@ -246,19 +263,20 @@ const HandGestureScroll2: React.FC = () => {
                   </li>
                 </ul>
               </div>
-              
+
               <div className="flex gap-3 w-full">
                 <button
-                  onClick={handleDeny}
-                  className="flex-1 px-6 py-3 bg-gray-200 text-gray-800 rounded-lg font-semibold hover:bg-gray-300 transition-colors"
+                  onClick={() => setState('off')}
+                  className="flex-1 px-4 py-3 bg-gray-200 text-gray-800 rounded-lg font-semibold hover:bg-gray-300 transition-colors"
                 >
-                  Not Now
+                  Not now
                 </button>
                 <button
-                  onClick={handleAllow}
-                  className="flex-1 px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition-colors"
+                  autoFocus
+                  onClick={start}
+                  className="flex-1 px-4 py-3 bg-[#2c3e50] text-white rounded-lg font-semibold hover:opacity-90 transition"
                 >
-                  Allow Camera
+                  Turn on camera
                 </button>
               </div>
             </div>
@@ -266,34 +284,20 @@ const HandGestureScroll2: React.FC = () => {
         </div>
       )}
 
-      {/* Permission denied message */}
-      {permissionDenied && (
-        <div className="fixed bottom-4 right-4 bg-white rounded-lg shadow-lg p-4 max-w-sm z-50">
-          <div className="flex items-start gap-3">
-            <div className="bg-red-100 rounded-full p-2">
-              <Camera className="w-5 h-5 text-red-600" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-gray-800 mb-1">
-                Camera Access Required
-              </p>
-              <p className="text-xs text-gray-600 mb-2">
-                Hand gesture control is disabled. Reload the page to enable it.
-              </p>
-              <button
-                onClick={() => window.location.reload()}
-                className="text-xs text-indigo-600 hover:text-indigo-700 font-semibold"
-              >
-                Reload Page
-              </button>
-            </div>
-            <button
-              onClick={() => setPermissionDenied(false)}
-              className="text-gray-400 hover:text-gray-600"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+      {/* What went wrong */}
+      {problem && (
+        <div
+          role="alert"
+          className="fixed bottom-20 right-4 left-4 sm:left-auto bg-white rounded-lg shadow-lg p-4 sm:max-w-sm z-40 flex items-start gap-3 text-sm text-gray-800"
+        >
+          <p className="flex-1">{problem}</p>
+          <button
+            onClick={() => setProblem('')}
+            aria-label="Close message"
+            className="text-gray-500 hover:text-gray-700"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
       )}
     </>
